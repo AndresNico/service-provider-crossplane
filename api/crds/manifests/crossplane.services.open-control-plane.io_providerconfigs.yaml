@@ -323,7 +323,7 @@ spec:
                 type: object
               releasechannel:
                 description: |-
-                  BaseComponent is the name of base component which aggregates the discoverble crossplane/provider/function versions.
+                  BaseComponent is the name of base component which aggregates the discoverable crossplane/provider/function versions.
                   Defaults to releasechannel when empty.
                 type: string
               repositoryOverride:
