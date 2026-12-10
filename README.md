@@ -64,7 +64,8 @@ spec:
 ## 📖 Usage
 
 ### Configure a `ProviderConfig`
-A `ProviderConfig` is an API where you can configure an allow-list of Crossplane, provider and function installations in your `ControlPlane`.
+A `ProviderConfig` configures how the service provider **discovers** the installable Crossplane core, providers and functions and their selectable versions from an OCM release channel.
+
 The `ProviderConfig` is stored in the Platform cluster and therefore in the responsibility realm of the platform owner.
 The name of the `ProviderConfig` must match the `--provider-name` argument that is passed to the service provider crossplane operator.
 
@@ -74,49 +75,45 @@ kind: ProviderConfig
 metadata:
   name: crossplane
 spec:
-  versions:
-    - version: v2.0.2
-      chart:
-        url: "ghcr.io/openmcp-project/openmcp/charts/crossplane:2.0.2" # example OCI regsitry URL for Crosslane helm chart
-        secretRef: # optional
-          name: ghcr
-      image:
-        url: "xpkg.crossplane.io/crossplane/crossplane:2.0.2" # currently, upstream location but can be private registry as well
-        secretRef:
-          name: xyz # optional
-    - version: v1.20.0
-      chart:
-        url: "ghcr.io/openmcp-project/openmcp/charts/crossplane:1.20.0" # example OCI regsitry URL for Crosslane helm chart
-        secretRef: # optional
-          name: ghcr
-      image:
-        url: "xpkg.crossplane.io/crossplane/crossplane:1.20.0" # currently, upstream location but can be private registry as well
-        secretRef: # optional
-          name: xyz
+  # Optional: Base OCM component aggregating the discoverable versions. Defaults to "releasechannel".
+  releasechannel: releasechannel
 
-  functions:
-    availableFunctions:
-      - name: function-patch-and-transform
-        package: "xpkg.upbound.io/crossplane-contrib/function-patch-and-transform"
-        versions:
-          - "v0.8.0"
-    imagePullSecretRefs:
-      - name: secretforprivatefunctions
+  # Discovery config per component type. All optional and when omitted, components are selected via the default label conventions.
+  crossplane: {}
+  providers: {}
+  functions: {}
 
-  providers:
-    availableProviders:
-      - name: provider-kubernetes
-        package: xpkg.upbound.io/upbound/provider-kubernetes
-        versions:
-          - v0.16.0
-          - v0.15.0
-    imagePullSecretRefs:
-      - name: secretforprivateproviders
-      - name: xyz
+  # Optional: override the registry images are pulled from (see below).
+  repositoryOverride: myorg.io/mymirror
 ```
 
-The `ProviderConfig` allows you to specify secret references for private helm chart or image locations.
-NOTE: `ProvierConfig.spec.versions[].chart.url` needs to be image URL to an OCI registry.
+### Authoring components for the discovery
+If you leave the discovery configs empty (as above), publish your OCM components to match the default conventions below.
+
+Create **one OCM component version per selectable version** 
+
+**Crossplane** — for each core version, create a component that:
+- carries the label `crossplane.services.open-control-plane.io/componentType: crossplane`
+- contains a resource of type `helmChart` (its access URL is the chart that gets deployed)
+
+**Providers** — for each provider version, create a component that:
+- carries the labels:
+  - `crossplane.services.open-control-plane.io/componentType: providers`
+  - `crossplane.services.open-control-plane.io/component: <name>` (the value must equal the `name` used in the `Crossplane` resource e.g. `provider-kubernetes`)
+- contains a resource of type `image` — its access URL is the provider package that gets deployed
+
+**Functions** — same as providers, but with `componentType: functions`.
+- carries the labels:
+  - `crossplane.services.open-control-plane.io/componentType: functions`
+  - `crossplane.services.open-control-plane.io/component: <name>` (the value must equal the `name` used in the `Crossplane` resource e.g. `function-patch-and-transform`)
+- contains a resource of type `image` (its access URL is the function package that gets deployed)
+
+To change any of these conventions set `selectorConfig`, `componentMatchLabelKey` and `resourceConfig` on the respective discovery as documented in the external OpenControlPlane Discoverable Components docs (TODO).
+
+#### `repositoryOverride`
+`repositoryOverride` redirects the registry that the deployed **images** (Crossplane core, providers, functions) are pulled from — useful for private mirrors or air-gapped setups. Any path on the override is preserved; only the image name and tag/digest are appended:
+
+> default `xpkg.crossplane.io/crossplane/crossplane:v1.0.0` + override `myorg.io/mymirror` → `myorg.io/mymirror/crossplane:v1.0.0`
 
 ### Install a Crossplane instance
 
@@ -127,13 +124,13 @@ metadata:
   name: crossplane-sample
   namespace: default
 spec:
-  version: v1.20.0 # allowed version from ProviderConfig
+  version: v1.20.0 # version discovered from the release channel
   providers:
     - name: provider-kubernetes
-      version: v0.16.0 # allowed version from ProviderConfig
+      version: v0.16.0 # version discovered from the release channel
   functions:
     - name: function-patch-and-transform
-      version: v0.8.0 # allowed version from ProviderConfig
+      version: v0.8.0 # version discovered from the release channel
 ```
 
 ### Skip reconciliation of a managed resource
