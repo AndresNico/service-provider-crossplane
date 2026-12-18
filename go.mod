@@ -28,11 +28,6 @@ require (
 	sigs.k8s.io/e2e-framework v0.7.0
 )
 
-// The repository renamed from ThalesIgnite (and later ThalesGroup) to eclipse-keypont
-// because the project was donated to the Eclipse Foundation.
-// Required by ocm.software/ocm (transitive via control-plane-operator) through sigstore/cosign.
-replace github.com/ThalesIgnite/crypto11 => github.com/eclipse-keypont/crypto11 v1.6.8
-
 require (
 	al.essio.dev/pkg/shellescape v1.6.0 // indirect
 	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.11-20260709200747-435963d16310.1 // indirect
